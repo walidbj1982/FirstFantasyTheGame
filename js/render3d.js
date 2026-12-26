@@ -161,6 +161,7 @@ function lightScene(scene, st, key, span = 16) {
   scene.add(sun); scene.add(sun.target); scene.userData.sunDir = GFX.dirFrom(s[0], s[1]); scene.userData.grade = { ...GRADE.base, ...(GRADE[key] || {}) };
   const rimL = new THREE.DirectionalLight(lin(st.dark ? '#8aa0ff' : '#cfe0ff'), st.dark ? 0.9 : 0.8); // back light that outlines the characters
   rimL.position.copy(GFX.dirFrom(s[0] + 0.5, 0.5).multiplyScalar(30)); scene.add(rimL);
+  const fill = new THREE.DirectionalLight(lin(st.dark ? '#a8b4e0' : '#ffeedd'), st.dark ? 0.35 : 0.6); fill.position.set(-6, 9, 20); scene.add(fill); // soft light from the camera's side keeps faces readable
   for (const o of [scene]) o.userData.envI = st.env != null ? st.env : 1;
   return { pano, sun };
 }
@@ -456,7 +457,7 @@ function buildMap3D(map) {
       if (!carved) { B.use(ft).floor(x, y, 0, jitter(th.floor, 0.08)); B.use('plain'); }
       if (th.id === 'woods' || th.id === 'scrub') tufts.push([cx, cz, th.id === 'woods' ? '#3a5a2a' : '#b8a060']);
       if (t === 'stairsdown') for (let i = 0; i < 4; i++) B.box(x + 0.1, -0.05 - i * 0.12, y + 0.1 + i * 0.2, x + 0.9, 0.0 - i * 0.12, y + 0.3 + i * 0.2, shade(th.floor, -0.2 - i * 0.15), '#000');
-      if (t === 'stairsup') for (let i = 0; i < 4; i++) B.box(x + 0.1, 0, y + 0.1 + i * 0.2, x + 0.9, 0.5 - i * 0.12, y + 0.3 + i * 0.2, shade(th.floor, 0.15), shade(th.floor, -0.1));
+      if (t === 'stairsup') { B.use('stone'); for (let i = 0; i < 5; i++) B.box(x + 0.08, 0, y + 0.05 + i * 0.18, x + 0.92, 0.62 - i * 0.12, y + 0.23 + i * 0.18, shade(mixHex(th.floor, '#9a948a', 0.6), 0.1), shade(mixHex(th.floor, '#9a948a', 0.6), -0.1)); B.use('plain'); }
       if (t === 'crystal') { B.box(cx - 0.3, 0, cz - 0.3, cx + 0.3, 0.15, cz + 0.3, '#707080', '#505060'); dyn.crystals.push([cx, cz]); }
       if (t === 'portal') dyn.portals.push([cx, cz]);
       continue;
@@ -606,7 +607,7 @@ function buildMap3D(map) {
   const dark = map.type === 'dungeon', stKey = dark ? (DUNGEON_TEX[th.id] || [])[2] || 'cave' : 'grass';
   const st = STAGES[stKey], L = lightScene(scene, dark ? { ...st, li: Math.max(1.2, st.li || 1), hemi: Math.max(0.6, st.hemi || 0.5) } : { ...st, li: 2.3, hemi: 0.55 }, stKey, 10);
   dyn.sun = L.sun; dyn.sunOff = L.sun.position.clone().normalize().multiplyScalar(20);
-  if (dark) { dyn.torch = new THREE.PointLight(lin('#ffd8a0'), 2.4, 12, 1.2); scene.add(dyn.torch); }
+  if (dark) { dyn.torch = new THREE.PointLight(lin('#ffd8a0'), 1.15, 12, 1.2); scene.add(dyn.torch); }
   const skyc = map.type === 'world' ? '#a8c8e8' : dark ? th.top : '#a8c8e8';
   scene.background = new THREE.Color(skyc);
   scene.fog = map.type === 'world' ? new THREE.Fog(lin(skyc), 16, 32) : dark ? new THREE.Fog(lin(th.top), 9, 18) : null;
