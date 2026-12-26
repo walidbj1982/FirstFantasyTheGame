@@ -10,7 +10,8 @@
 //              sleeveless (true), sleeve (t-shirt sleeve colour), gunArm (true),
 //              weapon ('katana'), costume layers: vest | gi | tank | jacket | coat (true),
 //              shirt (colour under a vest/jacket), tornSleeve, baggy, tornHem, wraps, gloves, chain,
-//              shoulderPad, wristband, cargo, capPanel/capLogo, bulk (1.38 = very muscular), hairLen,
+//              shoulderPad, wristband, cargo, cloak, armor (chest harness, bracers), satchel, scarf (colours), tuck (trousers in boots),
+//              body (which sculpted body to use, see tools/build_human.py), capPanel/capLogo, bulk (1.38 = very muscular), hairLen,
 //              'flattop' hair, hairStyle: 'short' | 'long' | 'spiky' | 'hood' | 'buzz'
 //  portrait  : photo of the actor (square, e.g. 128x128)
 //  voice     : synthesised talk blip when there is no recorded clip
@@ -84,7 +85,7 @@ window.CAST = {
   villain4: {
     name: 'The Stranger', actor: 'Actor (Stranger)', title: 'Something in the Dark',
     look: { skin: '#b8a090', hair: '#1a1a1a', hairStyle: 'hood', outfit: '#2a2a30', outfit2: '#1a1a20', accent: '#4a4a50',
-            pants: '#222228', boots: '#141414', eyes: '#ffffff' },
+            pants: '#222228', boots: '#141414', eyes: '#ffffff', cloak: true, tuck: true },
     voice: { pitch: 80, wave: 'sawtooth' },
     portrait: null, clips: {},
     bio: 'A random stranger met while running through the forest at night.'
@@ -92,7 +93,7 @@ window.CAST = {
   villain5: {
     name: 'Black Viper', actor: 'Actor (Villain 2)', title: 'Second Unknown Villain',
     look: { skin: '#c89a70', hair: '#101010', hairStyle: 'spiky', outfit: '#3a1a40', outfit2: '#24102a', accent: '#c0a040',
-            pants: '#1a1a1a', boots: '#101010', eyes: '#ff3030' },
+            pants: '#1a1a1a', boots: '#101010', eyes: '#ff3030', armor: true, tuck: true, gloves: '#141014', fierce: true },
     voice: { pitch: 115, wave: 'square' },
     portrait: null, clips: {},
     bio: 'The second villain, who takes on Ryu. Placeholder name: rename in js/data/cast.js.'
@@ -100,7 +101,7 @@ window.CAST = {
   villain6: {
     name: 'The Cartographer', actor: 'Actor (Villain 3)', title: 'Third Unknown Villain',
     look: { skin: '#d0a07a', hair: '#5a3a1a', hairStyle: 'long', outfit: '#6a4a2a', outfit2: '#4a3018', accent: '#e0c050',
-            pants: '#3a2a1a', boots: '#2a1a10', eyes: '#202020' },
+            pants: '#3a2a1a', boots: '#2a1a10', eyes: '#202020', jacket: true, shirt: '#d8ccb0', satchel: '#5a3a20', scarf: '#8a5a2a', stubble: true, tuck: true, hairLen: 0.32 },
     voice: { pitch: 120, wave: 'triangle' },
     portrait: null, clips: {},
     bio: 'The third villain. Carries the map of the island. Placeholder name: rename in js/data/cast.js.'
