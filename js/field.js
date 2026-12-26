@@ -230,7 +230,7 @@ class FieldScene {
     if (R3.ok) return this.draw3d();
     const [cx, cy] = this.camera(), af = Math.floor(G.frame / 30);
     const theme = m.theme || null;
-    ctx.fillStyle = m.type === 'dungeon' ? m.theme.top : '#000'; ctx.fillRect(0, 0, SW, SH);
+    ctx.fillStyle = m.type === 'dungeon' ? m.theme.top : '#000'; ctx.fillRect(-VX, 0, VW, SH);
     const x0 = Math.floor(cx / 16), y0 = Math.floor(cy / 16);
     for (let y = y0; y <= y0 + 15; y++) for (let x = x0; x <= x0 + 20; x++) {
       if (x < 0 || y < 0 || x >= m.w || y >= m.h) continue;
@@ -251,7 +251,7 @@ class FieldScene {
       ctx.fillStyle = 'rgba(20,16,40,0.85)'; ctx.fillRect(lx - lw / 2, ly - 2, lw, 12);
       txt(label, lx, ly, '#ffe080', 'center');
     }
-    if (m.type === 'world') this.drawMiniHud();
+    if (m.type === 'world' && !bare) this.drawMiniHud();
     if (this.banner && this.banner.t > 0 && this.banner.text) {
       ctx.globalAlpha = Math.min(1, this.banner.t / 20);
       const w = textW(this.banner.text) + 24; win(SW / 2 - w / 2, 10, w, 22); txt(this.banner.text, SW / 2, 17, '#fff', 'center');
@@ -261,7 +261,8 @@ class FieldScene {
   draw3d() {
     const m = this.map;
     Field3D.draw(this);
-    if (m.type === 'town') for (const n of this.npcs) if (n.shop) {
+    const bare = Scenes.stack.some(s => s.glass); // a menu is open over the field
+    if (m.type === 'town' && !bare) for (const n of this.npcs) if (n.shop) {
       const label = { inn: 'INN', items: 'ITEMS', weapons: 'WEAPONS', armor: 'ARMOR' }[n.role];
       const [lx, ly, z] = Field3D.screenOf(n.x, n.y, 1.25); if (z > 1) continue;
       const lw = textW(label, 9) + 8; win(lx - lw / 2, ly - 7, lw, 14); txt(label, lx, ly - 4, '#ffe080', 'center', 9);
@@ -290,7 +291,7 @@ class FieldScene {
     ctx.drawImage(spr, o.x * 16 - cx - (bl.cast ? 0 : 8), o.y * 16 - cy - (bl.cast ? 2 : 16) + bob, bl.cast ? 16 : 32, bl.cast ? 16 : 32);
   }
   drawMiniHud() {
-    const m = this.map, s = 1.5, w = m.w * s, h = m.h * s, x0 = SW - w - 6, y0 = SH - h - 6;
+    const m = this.map, s = 1.5, w = m.w * s, h = m.h * s, x0 = SW + VX - w - 8, y0 = SH - h - 8;
     if (!this.mini) {
       const c = mkCanvas(m.w, m.h), g = c.getContext('2d');
       const col = { water: '#2a5ac8', grass: '#4a9a3a', flowers: '#4a9a3a', forest: '#2a6a2a', mountain: '#8a6a4a', snow: '#c8a65c', snowtree: '#9aa060',
@@ -300,8 +301,7 @@ class FieldScene {
     const g = this.miniG;
     for (let i = 0; i < m.tiles.length; i++) { g.fillStyle = this.miniCol[m.tiles[i]] || '#f0f0f0'; g.fillRect(i % m.w, Math.floor(i / m.w), 1, 1); }
     for (const l of m.locs) { g.fillStyle = l.id.startsWith('town') ? '#ffffff' : '#ff4040'; g.fillRect(l.x, l.y, 1, 1); }
-    ctx.globalAlpha = 0.85; ctx.fillStyle = '#000'; ctx.fillRect(x0 - 1, y0 - 1, w + 2, h + 2);
-    ctx.drawImage(this.mini, x0, y0, w, h); ctx.globalAlpha = 1;
+    win(x0 - 3, y0 - 3, w + 6, h + 6); ctx.globalAlpha = 0.8; ctx.drawImage(this.mini, x0, y0, w, h); ctx.globalAlpha = 1;
     if (G.frame % 30 < 20) { ctx.fillStyle = '#ffff00'; ctx.fillRect(x0 + this.px * s - 1, y0 + this.py * s - 1, 3, 3); }
   }
 }
@@ -375,7 +375,7 @@ class GameOverScene {
     if (Input.pressed('a')) { Sound.play('confirm'); if (this.i === 0) Scenes.replaceAll(new LoadScene(true)); else Scenes.replaceAll(new TitleScene()); }
   }
   draw() {
-    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, SW, SH);
+    ctx.fillStyle = '#000'; ctx.fillRect(-VX, 0, VW, SH);
     txt('GAME OVER', SW / 2, 80, '#ff6060', 'center', 16);
     if (this.t >= 60) { ['Load a save', 'Title screen'].forEach((o, i) => txt(o, 130, 140 + i * 16)); cursor(116, 140 + this.i * 16); }
   }

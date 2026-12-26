@@ -113,7 +113,7 @@ function drawPortrait(id, x, y, size) {
   const sw = p.width || p.naturalWidth, sh = p.height || p.naturalHeight, s = Math.min(sw, sh);
   ctx.drawImage(p, (sw - s) / 2, (sh - s) / 2, s, s, x, y, size, size);
   ctx.restore();
-  ctx.strokeStyle = '#fff'; ctx.strokeRect(x - 0.5, y - 0.5, size + 1, size + 1);
+  ctx.lineWidth = 0.6; ctx.strokeStyle = 'rgba(210,224,255,0.7)'; ctx.strokeRect(x - 0.3, y - 0.3, size + 0.6, size + 0.6);
 }
 
 // ------------------------------------------------------------ monsters

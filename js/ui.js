@@ -115,12 +115,12 @@ class BackdropScene {
       if (!this.view) this.speak(null);
       this.view.draw();
     } else if (img) {
-      const s = Math.max(SW / img.naturalWidth, SH / img.naturalHeight);
+      const s = Math.max(VW / img.naturalWidth, SH / img.naturalHeight);
       const w = img.naturalWidth * s, h = img.naturalHeight * s;
       ctx.save(); ctx.imageSmoothingEnabled = true;
       ctx.drawImage(img, (SW - w) / 2, (SH - h) / 2, w, h); ctx.restore();
     } else drawSkyBackdrop(this.key, this.t);
-    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, SW, 14); ctx.fillRect(0, SH - 14, SW, 14);
+    ctx.fillStyle = '#000'; ctx.fillRect(-VX, 0, VW, 14); ctx.fillRect(-VX, SH - 14, VW, 14);
     if (this.caption) txt(this.caption, SW / 2, 2, '#ffe080', 'center', 10);
   }
 }
@@ -134,7 +134,7 @@ const BACKDROPS = {
 function drawSkyBackdrop(key, t) {
   const c = BACKDROPS[key] || BACKDROPS.intro;
   const g = ctx.createLinearGradient(0, 0, 0, SH); g.addColorStop(0, c[0]); g.addColorStop(0.6, c[1]); g.addColorStop(1, c[2]);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, SW, SH);
+  ctx.fillStyle = g; ctx.fillRect(-VX, 0, VW, SH);
   const r = mulberry32(hashStr(key));
   for (let i = 0; i < 40; i++) {
     const x = r() * SW, y = r() * SH * 0.6, tw = Math.sin(t / 20 + i) > 0.6;
@@ -150,7 +150,7 @@ class TitleCardScene {
   constructor(a, b) { this.a = a; this.b = b; this.t = 0; this.opaque = true; }
   update() { this.t++; if (this.t > 200 || (this.t > 30 && Input.pressed('a'))) Scenes.pop(this); }
   draw() {
-    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, SW, SH);
+    ctx.fillStyle = '#000'; ctx.fillRect(-VX, 0, VW, SH);
     const al = Math.min(1, this.t / 40, (200 - this.t) / 30);
     ctx.globalAlpha = Math.max(0, al);
     txt(this.a, SW / 2, 92, '#ffe080', 'center', 12, DISPLAY_FONT);

@@ -4,7 +4,8 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
 #screen { position: relative; }
 #screen canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #gl { image-rendering: auto; }
-#help { font-size: 12px; padding: 6px; text-align: center; }
+#help { position: fixed; bottom: 10px; left: 0; right: 0; font-size: 13px; text-align: center; color: #dde4f4; text-shadow: 0 1px 4px #000; pointer-events: none; animation: helpfade 9s forwards; }
+@keyframes helpfade { 0%, 75% { opacity: 0.85; } 100% { opacity: 0; } }
 #touch { display: none; flex: none; width: 100%; max-width: 520px; height: 170px; position: relative; user-select: none; -webkit-user-select: none; }
 #touch button { position: absolute; background: rgba(60, 70, 140, 0.55); color: #dde; border: 2px solid #aab; border-radius: 10px;
   font: 600 18px "Barlow", sans-serif; touch-action: none; -webkit-tap-highlight-color: transparent; }

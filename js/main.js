@@ -4,7 +4,7 @@
 async function startNewGame() {
   newGame(); applyConfig();
   await fadeTo(1, 30);
-  Scenes.replaceAll({ opaque: true, draw() { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, SW, SH); } });
+  Scenes.replaceAll({ opaque: true, draw() { ctx.fillStyle = '#000'; ctx.fillRect(-VX, 0, VW, SH); } });
   await fadeTo(0, 1);
   await STORY.intro();
   await fadeTo(1, 20);

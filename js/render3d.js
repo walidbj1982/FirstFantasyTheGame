@@ -16,7 +16,7 @@ const R3 = {
       r.shadowMap.enabled = this.shadows; r.shadowMap.type = THREE.PCFSoftShadowMap;
       if (this.shadows) POST.init(r); // 'low' keeps the plain pipeline
       this.ok = true; this.resize();
-      addEventListener('resize', () => this.resize());
+      addEventListener('resize', () => { fit(); this.resize(); });
     } catch (e) { console.warn('WebGL unavailable', e); }
   },
   // render at the real display resolution (capped), so the 3D is crisp at any window size
@@ -25,7 +25,7 @@ const R3 = {
     const el = document.getElementById('screen'), cssW = (el && el.clientWidth) || 960;
     const coarse = matchMedia('(pointer: coarse)').matches, low = (window.CONFIG && CONFIG.graphics) === 'low';
     const dpr = Math.min(window.devicePixelRatio || 1, coarse || low ? 1.5 : 2);
-    const w = Math.round(clamp(cssW * dpr, 640, low ? 960 : coarse ? 1280 : 1920) * POST.scale), h = Math.round(w * SH / SW);
+    const w = Math.round(clamp(cssW * dpr, 640, low ? 1280 : coarse ? 1440 : 2560) * POST.scale), h = Math.round(w * SH / VW);
     if (w !== this.W || h !== this.H || !this.sized) { this.W = w; this.H = h; this.sized = true; this.renderer.setPixelRatio(1); this.renderer.setSize(w, h, false); }
   },
   beginFrame() { this.used = false; },
@@ -35,6 +35,7 @@ const R3 = {
     if (G.shake > 0) { camera.position.x += rand(-0.08, 0.08); camera.position.y += rand(-0.05, 0.05); }
     (this.seen || (this.seen = new Map())).set(scene, G.frame);
     GFX.time.value = performance.now() / 1000;
+    if (Math.abs(camera.aspect - VW / SH) > 0.001) { camera.aspect = VW / SH; if (camera.view) camera.setViewOffset(VW, SH, 0, camera.view.offsetY, VW, SH); camera.updateProjectionMatrix(); }
     const ud = scene.userData; if (ud.tick) ud.tick(G.frame);
     if (ud.sky) ud.sky.position.copy(camera.position);
     if (POST.on) { POST.pace(performance.now()); POST.render(scene, camera, this.W, this.H); } else this.renderer.render(scene, camera);
@@ -53,8 +54,8 @@ const R3 = {
       this.seen.delete(sc);
     }
   },
-  // world position -> 320x240 screen coordinates of the 2D layer
-  project(v, camera) { const p = v.clone().project(camera); return [(p.x + 1) / 2 * SW, (1 - p.y) / 2 * SH, p.z]; }
+  // world position -> screen coordinates of the 2D layer (the 320x240 grid; x runs past it on wide screens)
+  project(v, camera) { const p = v.clone().project(camera); return [(p.x + 1) / 2 * VW - VX, (1 - p.y) / 2 * SH, p.z]; }
 };
 
 // ------------------------------------------------------------------ materials & shared geometry
@@ -329,7 +330,7 @@ function buildStage(key, seed = 1) {
   scene.userData.tick = t => { for (const f of ticks) f(t); };
   return scene;
 }
-function stageCamera() { return new THREE.PerspectiveCamera(42, SW / SH, 0.1, 400); }
+function stageCamera() { return new THREE.PerspectiveCamera(38, VW / SH, 0.1, 400); }
 
 // ------------------------------------------------------------------ 3D maps
 // Merged geometry per texture bucket (vertex-coloured, planar UVs); dynamic things are separate meshes.
@@ -755,7 +756,7 @@ const Field3D = {
     if (this.map !== m || this.gateKey !== this.gates(m)) {
       this.map = m; this.gateKey = this.gates(m);
       const built = buildMap3D(m); this.scene = built.scene; this.dyn = built.dyn; this.people = new Map(); this.boss = null;
-      this.cam = new THREE.PerspectiveCamera(m.type === 'world' ? 45 : 40, SW / SH, 0.1, 400);
+      this.cam = new THREE.PerspectiveCamera(m.type === 'world' ? 40 : 34, VW / SH, 0.1, 400);
       this.camPos = null;
     }
   },
@@ -805,12 +806,13 @@ const Field3D = {
     cullBlocks(this.scene, px, pz - 4, m.type === 'world' ? 17 : 22);
     if (d.sun) { d.sun.position.set(px + d.sunOff.x, d.sunOff.y, pz + d.sunOff.z); d.sun.target.position.set(px, 0, pz); d.sun.target.updateMatrixWorld(); }
     // camera: FF-style fixed angle that follows the player
-    const off = m.type === 'world' ? [0, 9.5, 8.5] : m.type === 'town' ? [0, 8.2, 10.5] : [0, 8.5, 4.2];
+    const off = m.type === 'world' ? [0, 7.4, 8.6] : m.type === 'town' ? [0, 5.4, 9.4] : [0, 7.6, 5.6];
     const want = new THREE.Vector3(px + off[0], off[1], pz + off[2]);
     if (m.type !== 'world') { want.x = clamp(want.x, 5.5, Math.max(5.5, m.w - 5.5)); want.z = clamp(want.z, off[2] + 3, Math.max(off[2] + 3, m.h + off[2] - 4.2)); }
     if (!this.camPos) this.camPos = want.clone(); else this.camPos.lerp(want, 0.15);
     this.cam.position.copy(this.camPos);
     this.cam.lookAt(this.camPos.x - off[0], 0.4, this.camPos.z - off[2] * 0.98);
+    this.scene.userData.focus = { d: this.cam.position.distanceTo(new THREE.Vector3(px, 0.4, pz)), range: 2.6, k: 0.85 };
     R3.render(this.scene, this.cam);
   },
   screenOf(x, y, h = 1.2) { return R3.project(new THREE.Vector3(x + 0.5, h, y + 0.5), this.cam); }
@@ -832,9 +834,11 @@ class StageView {
     this.t++;
     for (const a of this.actors) poseCharacter(a.m, a.id === this.speaker ? 'talk' : 'idle', this.t + a.m.position.z * 20);
     const ang = orbit ? Math.sin(this.t * 0.003) * 0.5 : 0;
-    const cx = this.focusX != null ? this.focusX : this.actors.length ? this.actors.reduce((a, b) => a + b.m.position.x, 0) / this.actors.length : 0;
-    this.cam.position.set(cx + Math.sin(ang) * 7.5, 2.3, Math.cos(ang) * 7.5);
-    this.cam.lookAt(cx, 1.25, 0);
+    const cx = this.actors.length ? this.actors.reduce((a, b) => a + b.m.position.x, 0) / this.actors.length : 0;
+    const sp = this.actors.find(a => a.id === this.speaker), sx = sp ? cx + (sp.m.position.x - cx) * 0.6 : cx, R = sp ? 5.4 : 6.6; this.px = this.px == null ? sx : this.px + (sx - this.px) * 0.05; this.pr = this.pr == null ? R : this.pr + (R - this.pr) * 0.04;
+    this.cam.position.set(this.px + Math.sin(ang) * this.pr, 1.55, Math.cos(ang) * this.pr);
+    this.cam.lookAt(this.px, 1.12, 0); this.scene.userData.focus = { d: this.pr, range: 1.4, k: 0.9 };
+    if (this.shot) { const { p, l } = this.shot, s = Math.sin(this.t * 0.004) * 0.35; this.cam.position.set(p[0] + s, p[1] + s * 0.15, p[2]); this.cam.lookAt(l[0] + s * 0.3, l[1], l[2]); this.scene.userData.focus = null; } // fixed framing for the title screen
     R3.render(this.scene, this.cam);
   }
 }
@@ -863,7 +867,7 @@ const Portraits = {
     const dark = id.startsWith('villain'); gr.addColorStop(0, dark ? '#401020' : '#3060c0'); gr.addColorStop(1, dark ? '#100008' : '#0a1440');
     g.fillStyle = gr; g.fillRect(0, 0, 2, 128);
     const bt = new THREE.CanvasTexture(bg); bt.encoding = THREE.sRGBEncoding; this.scene.background = bt;
-    this.cam.position.set(-0.2, 1.98, 1.25); this.cam.lookAt(0, 1.9, 0);
+    const ey = m.userData.B.eyeY; this.cam.position.set(-0.25, ey + 0.02, 1.02); this.cam.lookAt(0, ey - 0.05, 0);
     this.r.render(this.scene, this.cam);
     this.scene.remove(m);
     const out = mkCanvas(160, 160); out.getContext('2d').drawImage(this.cv, 0, 0);

@@ -1,14 +1,16 @@
 // Core engine: canvas, input, audio, scenes, drawing helpers.
 'use strict';
 
-const SW = 320, SH = 240, SCALE = 3;
+// The UI is laid out on a 320x240 grid in the middle of the picture. The picture itself is VW wide
+// (320 = 4:3 up to 427 = 16:9 and a bit beyond), with VX units visible on each side of the grid.
+const SW = 320, SH = 240;
+let VW = SW, VX = 0, PX = 3;
 const FONT = '"Barlow", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
 const DISPLAY_FONT = '"Cinzel", "Times New Roman", serif';
 
 const canvas = document.getElementById('game');
-canvas.width = SW * SCALE; canvas.height = SH * SCALE;
+canvas.width = SW * PX; canvas.height = SH * PX;
 const ctx = canvas.getContext('2d');
-ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
 ctx.imageSmoothingEnabled = false;
 
 // ---------------------------------------------------------------- utils
@@ -348,7 +350,7 @@ const Music = {
 // ---------------------------------------------------------------- drawing
 function txt(s, x, y, col = '#fff', align = 'left', size = 10, fam = FONT) {
   ctx.font = `600 ${size}px ${fam}`; ctx.textAlign = align; ctx.textBaseline = 'top';
-  ctx.fillStyle = 'rgba(0,0,10,0.85)'; ctx.fillText(s, x + 0.7, y + 0.7);
+  ctx.fillStyle = 'rgba(0,0,8,0.55)'; ctx.fillText(s, x + 0.4, y + 0.6);
   ctx.fillStyle = col; ctx.fillText(s, x, y);
 }
 function textW(s, size = 10, fam = FONT) { ctx.font = `600 ${size}px ${fam}`; return ctx.measureText(s).width; }
@@ -369,27 +371,30 @@ function rrect(x, y, w, h, r) {
   ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h); ctx.lineTo(x + r, y + h);
   ctx.quadraticCurveTo(x, y + h, x, y + h - r); ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
 }
-// Menu window: diagonal blue gradient with a bevelled silver frame (late-90s console RPG style).
+// Menu window: dark glass with a hairline edge and a light catching the top left.
 function win(x, y, w, h, alpha = 1) {
-  ctx.save(); ctx.globalAlpha = alpha;
-  const g = ctx.createLinearGradient(x, y, x + w * 0.6, y + h * 1.4);
-  g.addColorStop(0, '#2c5ad0'); g.addColorStop(0.55, '#14287e'); g.addColorStop(1, '#060c38');
-  rrect(x + 1, y + 1, w - 2, h - 2, 3); ctx.fillStyle = g; ctx.fill();
-  ctx.lineWidth = 1.2; ctx.strokeStyle = '#d8dce8'; rrect(x + 1, y + 1, w - 2, h - 2, 3); ctx.stroke();
-  ctx.lineWidth = 0.6; ctx.strokeStyle = '#6a7090'; rrect(x + 2.4, y + 2.4, w - 4.8, h - 4.8, 2); ctx.stroke();
+  ctx.save(); ctx.globalAlpha *= alpha;
+  const g = ctx.createLinearGradient(x, y, x + w * 0.35, y + h);
+  g.addColorStop(0, 'rgba(26,38,66,0.80)'); g.addColorStop(0.5, 'rgba(12,18,36,0.80)'); g.addColorStop(1, 'rgba(5,8,20,0.86)');
+  rrect(x + 0.5, y + 0.5, w - 1, h - 1, 3.5); ctx.fillStyle = g; ctx.fill();
+  const e = ctx.createLinearGradient(x, y, x + w, y + h);
+  e.addColorStop(0, 'rgba(200,220,255,0.75)'); e.addColorStop(0.3, 'rgba(140,165,215,0.28)'); e.addColorStop(0.75, 'rgba(120,140,190,0.18)'); e.addColorStop(1, 'rgba(232,200,130,0.5)');
+  ctx.lineWidth = 0.6; ctx.strokeStyle = e; ctx.stroke();
   ctx.restore();
 }
-// pointing-hand cursor
-function cursor(x, y) {
-  const o = Math.sin(G.frame / 6) * 1.2 + x, yy = y + 1;
-  ctx.save(); ctx.lineWidth = 0.8; ctx.strokeStyle = '#202030'; ctx.fillStyle = '#f4f4f8';
-  ctx.beginPath(); ctx.moveTo(o, yy + 2); ctx.lineTo(o + 6, yy + 2); ctx.lineTo(o + 10, yy + 1); ctx.lineTo(o + 11, yy + 3);
-  ctx.lineTo(o + 7, yy + 4); ctx.lineTo(o + 7, yy + 8); ctx.lineTo(o + 1, yy + 8); ctx.lineTo(o, yy + 6); ctx.closePath();
-  ctx.fill(); ctx.stroke(); ctx.restore();
+// selection marker: a bar of light behind the line and a gold arrow
+function cursor(x, y, w = 78) {
+  const p = 0.75 + Math.sin(G.frame / 9) * 0.25, o = x + 5 + Math.sin(G.frame / 9) * 0.8;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, `rgba(255,196,90,${0.30 * p})`); g.addColorStop(1, 'rgba(255,196,90,0)');
+  ctx.fillStyle = g; ctx.fillRect(x, y - 1, w, 12); ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#ffd27a'; ctx.shadowColor = '#ffb040'; ctx.shadowBlur = 6 * PX / 3;
+  ctx.beginPath(); ctx.moveTo(o, y + 1.4); ctx.lineTo(o + 5, y + 5); ctx.lineTo(o, y + 8.6); ctx.lineTo(o + 1.5, y + 5); ctx.closePath(); ctx.fill(); ctx.restore();
 }
-function bar(x, y, w, h, frac, col, bg = '#222') {
-  ctx.fillStyle = bg; ctx.fillRect(x, y, w, h);
-  ctx.fillStyle = col; ctx.fillRect(x, y, Math.round(w * clamp(frac, 0, 1)), h);
+function bar(x, y, w, h, frac, col, bg = 'rgba(255,255,255,0.13)') {
+  const r = h / 2, f = w * clamp(frac, 0, 1); rrect(x, y, w, h, r); ctx.fillStyle = bg; ctx.fill(); if (f < 0.4) return;
+  ctx.save(); rrect(x, y, w, h, r); ctx.clip(); ctx.fillStyle = col; ctx.fillRect(x, y, f, h);
+  ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x, y, f, h * 0.35); if (frac < 1) { ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(x + f - 0.7, y, 0.7, h); } ctx.restore();
 }
 
 // ---------------------------------------------------------------- scenes
@@ -428,7 +433,8 @@ function step() {
 }
 function render() {
   R3.beginFrame();
-  ctx.clearRect(0, 0, SW, SH);
+  ctx.setTransform(PX, 0, 0, PX, VX * PX, 0); ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(-VX, 0, VW, SH);
   ctx.save();
   if (G.shake > 0) ctx.translate(randi(-3, 3), randi(-2, 2));
   const st = Scenes.stack; let from = 0;
@@ -436,8 +442,8 @@ function render() {
   for (let i = from; i < st.length; i++) st[i].draw && st[i].draw();
   ctx.restore();
   R3.endFrame();
-  if (G.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${G.flash / 12})`; ctx.fillRect(0, 0, SW, SH); }
-  if (G.fade > 0) { ctx.fillStyle = `rgba(0,0,0,${G.fade})`; ctx.fillRect(0, 0, SW, SH); }
+  if (G.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${G.flash / 12})`; ctx.fillRect(-VX, 0, VW, SH); }
+  if (G.fade > 0) { ctx.fillStyle = `rgba(0,0,0,${G.fade})`; ctx.fillRect(-VX, 0, VW, SH); }
 }
 let last = 0, acc = 0;
 function loop(t) {
@@ -450,7 +456,11 @@ function loop(t) {
 }
 function fit() {
   const wrap = document.getElementById('wrap'), screen = document.getElementById('screen');
-  const s = Math.max(0.5, Math.min(wrap.clientWidth / SW, wrap.clientHeight / SH));
-  screen.style.width = Math.floor(SW * s) + 'px'; screen.style.height = Math.floor(SH * s) + 'px';
+  const cw = wrap.clientWidth || 960, ch = wrap.clientHeight || 720;
+  VW = window.CONFIG && CONFIG.graphics === 'off' ? SW : Math.round(SH * clamp(cw / ch, SW / SH, 2)); VX = (VW - SW) / 2;
+  const s = Math.max(0.5, Math.min(cw / VW, ch / SH));
+  screen.style.width = Math.floor(VW * s) + 'px'; screen.style.height = Math.floor(SH * s) + 'px';
+  const dpr = Math.min(window.devicePixelRatio || 1, 2); PX = clamp(s * dpr, 2, 9);
+  const w = Math.round(VW * PX), h = Math.round(SH * PX); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
 }
 addEventListener('resize', fit);

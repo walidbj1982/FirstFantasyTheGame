@@ -141,8 +141,9 @@ function clothMaterial(color, kind = 'cotton', o = {}) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aLoose; varying vec2 vU; uniform float uTime,uWind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvU=uv; if(aLoose>0.0){ float w=aLoose*aLoose*uWind; transformed += vec3(sin(uTime*2.1+position.y*5.0+position.x*3.0)*0.045, 0.0, -0.04+sin(uTime*2.7+position.x*6.0+position.y*4.0)*0.06)*w; }');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vU; uniform sampler2D uT,uC; uniform vec4 uS;' + GLSL_BUMP + '\nfloat foldH(vec2 u){ return texture2D(uC,u*2.3).r*0.72+texture2D(uC,u*vec2(5.3,4.1)+0.37).r*0.28; } float hCl(vec2 u){ return texture2D(uT,u*uS.x).g*uS.y + foldH(u)*uS.z; }')
       .replace('#include <color_fragment>', '#include <color_fragment>\n vec4 wv=texture2D(uT,vU*uS.x); float fold=foldH(vU); diffuseColor.rgb*=wv.r*mix(1.0,0.72+fold*0.62,clamp(uS.z*26.0,0.0,1.0)); if(!gl_FrontFacing) diffuseColor.rgb*=0.45;')
-      .replace('#include <normal_fragment_maps>', 'float h0=hCl(vU); normal = bumpN(normal, -vViewPosition, vec2(hCl(vU+dFdx(vU))-h0, hCl(vU+dFdy(vU))-h0));')
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n float fr=pow(1.0-saturate(dot(normal,geometry.viewDir)),4.0)*uS.w; reflectedLight.indirectDiffuse += (diffuseColor.rgb*0.7+0.04)*fr*irradiance;');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n if(!gl_FrontFacing) roughnessFactor=1.0;')
+      .replace('#include <normal_fragment_maps>', 'bool lining=!gl_FrontFacing; if(dot(normal,normalize(vViewPosition))<-0.12){ normal=-normal; lining=true; diffuseColor.rgb*=0.5; roughnessFactor=1.0; } float h0=hCl(vU); normal = bumpN(normal, -vViewPosition, vec2(hCl(vU+dFdx(vU))-h0, hCl(vU+dFdy(vU))-h0));')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n float fr=pow(1.0-saturate(dot(normal,geometry.viewDir)),4.0)*uS.w; reflectedLight.indirectDiffuse += (diffuseColor.rgb*0.7+0.04)*fr*irradiance; if(lining){ reflectedLight.indirectSpecular*=0.08; reflectedLight.directSpecular*=0.15; reflectedLight.indirectDiffuse*=0.6; }');
     softLight(s, 0.18, [1, 1, 1]);
   };
   m.customProgramCacheKey = () => 'cloth'; m.extensions = { derivatives: true };
@@ -683,7 +684,7 @@ const _q = { e: new THREE.Euler(), a: new THREE.Quaternion(), b: new THREE.Quate
 // m: character, state: name, t: frames (within the action, for actions). opt.snap: no blending
 function poseCharacter(m, state, t, opt) {
   const ud = m.userData, rig = ud.rig; if (!rig) return;
-  const now = window.G ? G.frame : 0, { p, rate } = poseFor(state, t, ud.style, ud), cur = ud.pose || (ud.pose = new Float32Array(PK.length)), first = ud.last == null || (opt && opt.snap) || now - ud.last > 40, dt = first ? 1 : clamp(now - ud.last, 0, 4); ud.last = now;
+  const now = typeof G !== 'undefined' ? G.frame : 0, { p, rate } = poseFor(state, t, ud.style, ud), cur = ud.pose || (ud.pose = new Float32Array(PK.length)), first = ud.last == null || (opt && opt.snap) || now - ud.last > 40, dt = first ? 1 : clamp(now - ud.last, 0, 4); ud.last = now;
   const k = first ? 1 : 1 - Math.pow(1 - rate, dt); for (let i = 0; i < cur.length; i++) { const v = p[PK[i]] || 0; cur[i] += (v - cur[i]) * k; }
   const g = n => cur[PI_[n]], bones = ud.bones, H = HUMAN.bone, E = {}, set = (n, x, y, z, ord) => { (E[n] = new THREE.Quaternion()).setFromEuler(_q.e.set(x, y, z, ord || 'XYZ')); };
   const fall = g('fall');

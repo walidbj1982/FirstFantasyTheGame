@@ -14,7 +14,7 @@ function useOnMember(id, m) {
 
 class MenuScene {
   constructor(field) {
-    this.field = field; this.opaque = true; this.mode = 'root'; this.i = 0; this.pi = 0; this.msg = '';
+    this.field = field; this.opaque = !R3.ok; this.glass = true; this.mode = 'root'; this.i = 0; this.pi = 0; this.msg = '';
     this.cmds = ['Items', 'Skills', 'Equip', 'Status', 'Order', 'Config', 'Save', 'Close'];
   }
   get members() { return S.party.map(id => S.members[id]); }
@@ -139,7 +139,7 @@ class MenuScene {
     this.list = new ListBox(4, 108, 200, 8, items); this.mode = 'equiplist';
   }
   draw() {
-    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, SW, SH);
+    menuShade();
     if (this.mode === 'items' || this.mode === 'skills' || ((this.after === 'useItem' || this.after === 'useSkill') && this.mode === 'pick')) {
       if (this.mode === 'pick') this.drawParty(true); else {
         this.list.draw();
@@ -228,7 +228,7 @@ function applyConfig() {
 
 // ------------------------------------------------------------ save / load
 class SlotScene {
-  constructor() { this.i = 0; this.msg = ''; this.opaque = true; }
+  constructor() { this.i = 0; this.msg = ''; this.opaque = !R3.ok || !(Ev.field && Ev.field.map); this.glass = true; }
   update() {
     if (Input.pressed('up')) { this.i = (this.i + 2) % 3; Sound.play('cursor'); }
     if (Input.pressed('down')) { this.i = (this.i + 1) % 3; Sound.play('cursor'); }
@@ -236,7 +236,7 @@ class SlotScene {
     else if (Input.pressed('a')) this.choose(this.i + 1);
   }
   draw() {
-    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, SW, SH);
+    menuShade();
     win(0, 0, SW, 26); txt(this.title, 12, 9, '#ffe080');
     for (let k = 0; k < 3; k++) {
       const y = 30 + k * 66, s = slotSummary(k + 1);
@@ -302,12 +302,13 @@ class TitleScene {
         this.view = new StageView('night');
         for (const id of ['hero1', 'hero2', 'hero3', 'hero4']) this.view.addActor(id);
         this.view.addActor('villain1');
-        const v = this.view.actors.find(a => a.id === 'villain1').m; v.scale.setScalar(3.4); v.position.set(2.6, 0, -9); v.rotation.y = 0; this.view.focusX = 2.6;
+        const v = this.view.actors.find(a => a.id === 'villain1').m; v.scale.setScalar(2.35); v.position.set(4.6, 0, -10); v.rotation.y = -0.3; // looms behind the party
+        this.view.actors.filter(a => !a.villain).forEach((a, i) => { a.m.position.set(-2.0 + i * 1.02, 0, 0.3 - i * 0.5); a.m.rotation.y = 0.25 - i * 0.12; }); this.view.shot = { p: [-0.3, 0.95, 6.4], l: [0.1, 1.62, 0] };
       }
       this.view.draw();
     } else drawSkyBackdrop('intro', this.t);
     const g = ctx.createLinearGradient(0, 0, 0, SH); g.addColorStop(0, 'rgba(0,0,20,0.55)'); g.addColorStop(0.45, 'rgba(0,0,20,0)'); g.addColorStop(0.7, 'rgba(0,0,20,0)'); g.addColorStop(1, 'rgba(0,0,20,0.75)');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, SW, SH);
+    ctx.fillStyle = g; ctx.fillRect(-VX, 0, VW, SH);
     txt(CONFIG.title, SW / 2, 22, '#f4e2a0', 'center', 30, DISPLAY_FONT);
     txt(CONFIG.subtitle || '', SW / 2, 58, '#ffffff', 'center', 12, DISPLAY_FONT);
     win(110, 166, 100, 54);
@@ -329,7 +330,7 @@ class CastScene {
     if (R3.ok) {
       if (!this.view || this.view.id !== id) {
         this.view = new StageView(id.startsWith('villain') ? 'rift' : 'grass'); this.view.id = id;
-        this.view.addActor(id); const a = this.view.actors[0].m; a.position.set(0, 0, 2.5); this.view.focusX = 1.9;
+        this.view.addActor(id); const a = this.view.actors[0].m; a.position.set(0, 0, 2.5); this.view.shot = { p: [1.9, 1.45, 6.6], l: [1.9, 1.25, 0] };
       }
       this.view.actors[0].m.rotation.y = G.frame * 0.015; this.view.speaker = id;
       this.view.draw(false);
@@ -343,4 +344,10 @@ class CastScene {
     wrap(c.bio || '', 140).slice(0, 4).forEach((l, i) => txt(l, 160, 164 + i * 13, '#c0c0d0'));
     txt('< >  A: voice   B: back', 302, 18, '#808090', 'right', 9);
   }
+}
+
+// behind menus: the blurred, dimmed game (or plain night blue when there is nothing to show)
+function menuShade() {
+  const g = ctx.createLinearGradient(-VX, 0, VW - VX, SH), solid = !(R3.ok && R3.used);
+  g.addColorStop(0, solid ? '#0c1428' : 'rgba(8,14,32,0.62)'); g.addColorStop(1, solid ? '#04060e' : 'rgba(2,4,12,0.80)'); ctx.fillStyle = g; ctx.fillRect(-VX, 0, VW, SH);
 }
