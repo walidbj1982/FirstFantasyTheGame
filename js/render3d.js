@@ -14,6 +14,7 @@ const R3 = {
       r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.88;
       this.shadows = (window.CONFIG && CONFIG.graphics) !== 'low';
       r.shadowMap.enabled = this.shadows; r.shadowMap.type = THREE.PCFSoftShadowMap;
+      if (this.shadows) POST.init(r); // 'low' keeps the plain pipeline
       this.ok = true; this.resize();
       addEventListener('resize', () => this.resize());
     } catch (e) { console.warn('WebGL unavailable', e); }
@@ -24,7 +25,7 @@ const R3 = {
     const el = document.getElementById('screen'), cssW = (el && el.clientWidth) || 960;
     const coarse = matchMedia('(pointer: coarse)').matches, low = (window.CONFIG && CONFIG.graphics) === 'low';
     const dpr = Math.min(window.devicePixelRatio || 1, coarse || low ? 1.5 : 2);
-    const w = Math.round(clamp(cssW * dpr, 640, low ? 960 : coarse ? 1280 : 1920)), h = Math.round(w * SH / SW);
+    const w = Math.round(clamp(cssW * dpr, 640, low ? 960 : coarse ? 1280 : 1920) * POST.scale), h = Math.round(w * SH / SW);
     if (w !== this.W || h !== this.H || !this.sized) { this.W = w; this.H = h; this.sized = true; this.renderer.setPixelRatio(1); this.renderer.setSize(w, h, false); }
   },
   beginFrame() { this.used = false; },
@@ -36,7 +37,8 @@ const R3 = {
     GFX.time.value = performance.now() / 1000;
     const ud = scene.userData; if (ud.tick) ud.tick(G.frame);
     if (ud.sky) ud.sky.position.copy(camera.position);
-    this.renderer.render(scene, camera); this.used = true;
+    if (POST.on) { POST.pace(performance.now()); POST.render(scene, camera, this.W, this.H); } else this.renderer.render(scene, camera);
+    this.used = true;
   },
   // free GPU memory of scenes that have not been drawn for a while (they re-upload if shown again)
   sweep() {
@@ -134,9 +136,16 @@ const STAGES = {
   day: { sky: ['#4a5ab0', '#ffc890'], haze: '#ffd0a0', ground: ['#e6d2a0', '#dcc490', '#efe0b6'], tex: 'sand', props: 'palms', sea: true, clouds: 0.5, cloudCol: [255, 210, 180],
     layers: [['sea', '#4a6ab0'], ['islands', '#6a5a7a']], sun: [0.3, 0.2, '#ffd890', 18], light: '#ffd0a0', li: 2.2 }
 };
+// colour grade per place (js/post.js)
+const GRADE = {
+  base: { exposure: 0.8, rays: 0.35 }, grass: { tint: [1.03, 1.0, 0.95], sat: 1.1 }, beach: { tint: [1.03, 1.0, 0.96], sat: 1.12 }, island: { tint: [1.02, 1.0, 0.97], sat: 1.14 },
+  night: { exposure: 0.95, tint: [0.88, 0.96, 1.16], sat: 0.92, shadow: [0.0, 0.01, 0.04], bloom: 0.8 }, woods: { exposure: 1.0, tint: [0.9, 1.0, 1.1], sat: 0.9, shadow: [0, 0.01, 0.03], bloom: 0.9, vig: 0.42 },
+  graveyard: { exposure: 1.0, tint: [0.88, 0.96, 1.14], sat: 0.85, shadow: [0.01, 0.0, 0.04], bloom: 0.9, vig: 0.42 }, cave: { exposure: 1.05, tint: [0.88, 1.0, 1.12], sat: 0.95, shadow: [0, 0.012, 0.03], bloom: 0.95, vig: 0.42 },
+  scrub: { tint: [1.06, 1.0, 0.9] }, canyon: { tint: [1.08, 0.99, 0.88], contrast: 1.08, rays: 0.6 }, theater: { exposure: 0.74, tint: [1.08, 0.98, 0.9], shadow: [0.02, 0.0, 0.03], contrast: 1.08, rays: 0.8 },
+  day: { exposure: 0.8, tint: [1.08, 0.98, 0.9], shadow: [0.02, 0.0, 0.03], rays: 0.9 }, shrine: { exposure: 0.9, tint: [0.95, 0.97, 1.1], sat: 0.95, bloom: 0.9, vig: 0.4 }, rift: { exposure: 0.95, tint: [1.02, 0.92, 1.14], shadow: [0.02, 0, 0.04], bloom: 1.1, vig: 0.42 }
+};
 function waterMaterial(color, rep, opacity = 0.9) {
-  const t = GFX.texture('water').clone(); t.needsUpdate = true; t.repeat.set(rep, rep);
-  return new THREE.MeshStandardMaterial({ color: lin(color), map: t, roughness: 0.08, metalness: 0.15, transparent: opacity < 1, opacity, envMapIntensity: 1.2 });
+  return waterMat2(color, rep, opacity); // js/world.js
 }
 // sun + sky light + image-based light for a scene
 function lightScene(scene, st, key, span = 16) {
@@ -149,7 +158,7 @@ function lightScene(scene, st, key, span = 16) {
     sun.castShadow = true; const sc = sun.shadow.camera; sc.left = sc.bottom = -span; sc.right = sc.top = span; sc.near = 1; sc.far = 100;
     sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3;
   }
-  scene.add(sun); scene.add(sun.target);
+  scene.add(sun); scene.add(sun.target); scene.userData.sunDir = GFX.dirFrom(s[0], s[1]); scene.userData.grade = { ...GRADE.base, ...(GRADE[key] || {}) };
   const rimL = new THREE.DirectionalLight(lin(st.dark ? '#8aa0ff' : '#cfe0ff'), st.dark ? 0.9 : 0.8); // back light that outlines the characters
   rimL.position.copy(GFX.dirFrom(s[0] + 0.5, 0.5).multiplyScalar(30)); scene.add(rimL);
   for (const o of [scene]) o.userData.envI = st.env != null ? st.env : 1;
@@ -204,7 +213,7 @@ function buildStage(key, seed = 1) {
     }
   };
   const scale = (o, s) => { o.scale.setScalar(s); return o; };
-  if (st.tuft) scene.add(GFX.grass(st.tuftN || 1600, st.tuft, () => { const a = r() * Math.PI * 2, d = 3 + Math.pow(r(), 0.7) * 34, x = Math.sin(a) * d, z = Math.cos(a) * d; return st.sea && z < -11 ? null : [x, hgt(x, z), z]; }, 0.55));
+  if (st.tuft) scene.add(GFX.grass(st.tuftN || 1600, st.tuft, () => { const a = r() * Math.PI * 2, d = Math.pow(r(), 0.62) * 36, x = Math.sin(a) * d, z = Math.cos(a) * d; if ((st.sea && z < -11) || (st.tex2 && r() < 0.62 && fbm(x * 0.13 + 40, z * 0.13 + 40, 4096, 2, 5) < 0.52)) return null; return [x, hgt(x, z), z, 0.42 + 0.58 * smooth(3, 11, d)]; }, 0.55));
   switch (st.props) {
     case 'pines':
       place(9, 15, 34, (x, z, s) => scale(PROPS.umbrellaPine(r), s * 1.1)); place(6, 14, 30, (x, z, s) => scale(PROPS.cypress(r), s));
@@ -252,7 +261,7 @@ function buildStage(key, seed = 1) {
       for (const z of [1.25, 5.35]) { mesh(GFX.rbox(8.6, 0.06, 0.08, 0.02), GFX.mat('#d8dce4', { metal: 0.8, rough: 0.3 }), 0.6, 0.75, z, 1, scene); for (let i = 0; i < 9; i++) mesh(cyl(0.025, 0.025, 0.75, 8), GFX.mat('#d8dce4', { metal: 0.8, rough: 0.3 }), -3.6 + i * 1.05, 0.38, z, 1, scene); }
       mesh(GFX.rbox(1.6, 1.3, 2.4, 0.12), white, -3.2, 0.65, 3.3, 1, scene); mesh(GFX.rbox(1.65, 0.4, 2.0, 0.05), GFX.mat('#1a2030', { rough: 0.1, metal: 0.5 }), -3.2, 0.95, 3.3, 1, scene);
       const foam = new THREE.Mesh(new THREE.RingGeometry(4.7, 5.4, 48), GFX.mat('#ffffff', { opacity: 0.18 })); foam.rotation.x = -Math.PI / 2; foam.scale.set(1.25, 0.6, 1); foam.position.set(0.6, 0.02, 3.3); scene.add(foam);
-      const isl = new THREE.Group(); mesh(GFX.blob(4, 0.3, 2), M.leaf('#4a7a3a'), 0, 0, 0, [14, 5, 8], isl); mesh(GFX.blob(5, 0.2, 2), GFX.mat('#d8c088', { tex: 'sand' }), 0, -1, 0, [17, 2.5, 10], isl); isl.position.set(-40, 0, -70); scene.add(isl);
+      const isl = new THREE.Group(); mesh(GFX.blob(24, 0.3, 2), M.rock('#8a8468'), 0, -0.5, 0, [15, 6, 9], isl); mesh(GFX.blob(25, 0.2, 2), M.rock('#d8c8a0'), 0, -1.6, 0, [18, 2.5, 11], isl); for (let i = 0; i < 26; i++) { const a = r() * 6.28, d = r() * 9; const t = PROPS.umbrellaPine(r); t.position.set(Math.cos(a) * d, 4.6 - d * 0.32, Math.sin(a) * d * 0.55); isl.add(t); } isl.position.set(-40, 0, -70); scene.add(isl);
       break;
     }
     case 'graves':
@@ -264,7 +273,7 @@ function buildStage(key, seed = 1) {
       mesh(sbox(16, 4, 0.7), wall, 0, 2, -12, 1, scene); mesh(sbox(16.4, 0.3, 1.0), wall, 0, 4.1, -12, 1, scene);
       mesh(GFX.rbox(2.2, 2.8, 0.15, 0.04), blue, 0, 1.4, -11.6, 1, scene);
       for (const x of [-5, 5]) { mesh(GFX.rbox(1.4, 1.4, 0.1, 0.03), GFX.mat('#1a2028', { rough: 0.1, metal: 0.4 }), x, 2.3, -11.62, 1, scene); for (const s of [-1, 1]) mesh(GFX.rbox(0.7, 1.5, 0.08, 0.02), blue, x + s * 1.05, 2.3, -11.55, 1, scene); }
-      for (let i = 0; i < 9; i++) mesh(GFX.blob(i % 4, 0.35), M.leaf(i % 2 ? '#c02a7a' : '#d8448a'), -7 + i * 1.7 + r(), 3.6 + r() * 0.6, -11.4, [0.9, 0.6, 0.5], scene);
+      for (let i = 0; i < 9; i++) clumpMesh(i % 2 ? '#c02a7a' : '#d8448a', -7 + i * 1.7 + r(), 3.6 + r() * 0.6, -11.4, [0.9, 0.6, 0.5], scene);
       mesh(GFX.rbox(9, 0.2, 5, 0.05), GFX.mat('#e8e4dc', { tex: 'stone' }), -4, 0.06, -6, 1, scene);
       const pool = new THREE.Mesh(new THREE.PlaneGeometry(8, 4), waterMaterial('#3aa8e8', 3, 0.95)); pool.rotation.x = -Math.PI / 2; pool.position.set(-4, 0.17, -6); scene.add(pool);
       ticks.push(t => pool.material.map.offset.set(t * 0.001, t * 0.0005));
@@ -358,6 +367,7 @@ class GeoBuilder {
   }
   // merge any geometry (with its own normals and UVs), placed at x,y,z with scale s and y-rotation ry
   geo(g, x, y, z, s, ry, col, k) {
+    if (k === 'leaves' && this.forest && !LOWFX()) return this.forest.clump(x, y, z, s, ry || 0, col);
     const B = k ? this.use(k).cur : this.cur, C = lin(col), p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv, idx = g.index;
     const sx = Array.isArray(s) ? s[0] : s, sy = Array.isArray(s) ? s[1] : s, sz = Array.isArray(s) ? s[2] : s, cs = Math.cos(ry || 0), sn = Math.sin(ry || 0);
     const cnt = idx ? idx.count : p.count;
@@ -409,13 +419,10 @@ function buildMap3D(map) {
   const jitter = (c, k = 0.06) => { const col = new THREE.Color(c); const f = 1 + (r() - 0.5) * k * 2; return col.multiplyScalar(f).getHex(); };
   const tufts = [];
   // trees merged into the map mesh
-  const tree = (x, z, s, leaf) => { B.geo(GFX.trunk(0.06, 0.035, 0.45 * s, (r() - 0.5) * 0.1), x, 0, z, 1, 0, '#6a5038', 'bark'); for (let i = 0; i < 3; i++) B.geo(GFX.blob(i, 0.28), x + (r() - 0.5) * 0.15 * s, (0.5 + i * 0.18) * s, z + (r() - 0.5) * 0.15 * s, [0.3 * s * (1 - i * 0.2), 0.26 * s, 0.3 * s * (1 - i * 0.2)], r() * 6, jitter(leaf, 0.1), 'leaves'); };
-  const umbrella = (x, z, s) => { const b = (r() - 0.5) * 0.3; B.geo(GFX.trunk(0.05, 0.03, 0.8 * s, b), x, 0, z, 1, 0, '#7a6048', 'bark'); for (let i = 0; i < 3; i++) B.geo(GFX.blob(i, 0.25), x + b + (r() - 0.5) * 0.3 * s, 0.85 * s, z + (r() - 0.5) * 0.3 * s, [0.32 * s, 0.13 * s, 0.32 * s], r() * 6, jitter('#4a7832', 0.1), 'leaves'); };
-  const cypress = (x, z, s) => { B.geo(GFX.blob(Math.floor(r() * 4), 0.12), x, 0.55 * s, z, [0.13 * s, 0.55 * s, 0.13 * s], 0, jitter('#24462a', 0.1), 'leaves'); };
-  const olive = (x, z, s) => { B.geo(GFX.trunk(0.06, 0.04, 0.35 * s, 0.05), x, 0, z, 1, 0, '#7a6a50', 'bark'); for (let i = 0; i < 2; i++) B.geo(GFX.blob(i + 2, 0.3), x + (i - 0.5) * 0.15 * s, 0.45 * s, z + (r() - 0.5) * 0.1, [0.24 * s, 0.18 * s, 0.24 * s], r() * 6, jitter('#7a8a56', 0.1), 'leaves'); };
-  const palm = (x, z, s) => { const b = 0.15 + r() * 0.2, h = 0.9 * s; B.geo(GFX.trunk(0.045, 0.03, h, b, 7), x, 0, z, 1, 0, '#9a7a52', 'bark'); for (let i = 0; i < 7; i++) B.geo(GFX.frondGeo(), x + b, h, z, 0.22 * s, i / 7 * 6.28 + r(), jitter('#4c8a34', 0.1), 'frond'); };
+  const forest = new Forest(map.type === 'town' ? 0.4 : 0.22), F = (kind, k, tint = 1) => (x, z, s, t, y = 0) => forest.add(kind, x, y, z, s * k, r() * 6.28, tint * (0.85 + r() * 0.3), Math.floor(r() * 3));
+  const tree = F('broad', 0.33), umbrella = F('pine', 0.17), cypress = F('cypress', 0.21), olive = F('olive', 0.33), palm = F('palm', 0.2), conifer = F('conifer', 0.21, 1.15), bushy = F('bush', 0.75); B.forest = forest;
   const rockAt = (x, z, s, col) => B.geo(GFX.blob(Math.floor(r() * 4) + 10, 0.35, 1), x, 0.05 * s, z, [s * (0.8 + r() * 0.5), s * (0.5 + r() * 0.3), s * (0.8 + r() * 0.5)], r() * 6, jitter(col, 0.1), 'rock');
-  const waterTiles = [];
+  const waterTiles = [], ground = map.type === 'dungeon' ? carvedGround(map) : null, gY = (x, z) => ground ? ground.userData.hAt(x, z) - 0.04 : 0.75; if (ground) scene.add(ground);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const t = T(x, y), cx = x + 0.5, cz = y + 0.5;
     if (t === 'water' || t === 'dwater' || t === 'brokenbridge' || t === 'bridgeH' || t === 'bridgeV') {
@@ -427,25 +434,26 @@ function buildMap3D(map) {
     }
     if (t === 'lava') { B.floor(x, y, -0.1, '#e04010'); dyn.lava.push([x, y]); continue; }
     if (map.type === 'dungeon') {
+      const carved = !!ground;
       const [ft, wt] = DUNGEON_TEX[th.id] || ['dirt', 'rock'];
       if (t === 'dwall' || t === 'dtop' || t === 'void') {
-        B.use(wt).box(x, 0, y, x + 1, 0.75, y + 1, jitter(th.top, 0.1), jitter(th.wall, 0.08)); B.use('plain');
-        const v = r(), px = x + 0.25 + r() * 0.5, pz = y + 0.25 + r() * 0.5;
+        if (!carved) { B.use(wt).box(x, 0, y, x + 1, 0.75, y + 1, jitter(th.top, 0.1), jitter(th.wall, 0.08)); B.use('plain'); }
+        const v = r(), px = x + 0.25 + r() * 0.5, pz = y + 0.25 + r() * 0.5, py = gY(px, pz);
         switch (th.id) {
-          case 'woods': if (v < 0.55) { const s = 0.9 + r() * 0.4; B.geo(GFX.trunk(0.07, 0.04, 0.9 * s), px, 0.75, pz, 1, 0, '#3a2c20', 'bark'); for (let i = 0; i < 3; i++) B.geo(GFX.blob(i, 0.3), px, 0.75 + (0.55 + i * 0.25) * s, pz, [0.35 * s * (1 - i * 0.22), 0.3 * s, 0.35 * s * (1 - i * 0.22)], r() * 6, jitter(v < 0.35 ? '#1e4a22' : '#2a5a2a', 0.15), 'leaves'); } break;
-          case 'cave': if (v < 0.3) B.geo(GFX.peak(Math.floor(r() * 4)), px, 0.75, pz, [0.2, 0.5 + r() * 0.8, 0.2], 0, '#56626e', 'rock'); break;
-          case 'ice': if (v < 0.35) B.geo(GFX.peak(1), px, 0.75, pz, [0.15, 0.6 + r(), 0.15], 0, v < 0.15 ? '#c8f0ff' : '#80b8e8'); break;
-          case 'scrub': if (v < 0.35) { B.geo(GFX.trunk(0.05, 0.035, 0.35), px, 0.75, pz, 1, 0, '#6a5a40', 'bark'); B.geo(GFX.blob(Math.floor(v * 10) % 4, 0.3), px, 1.25, pz, [0.36, 0.24, 0.36], r() * 6, v < 0.18 ? '#7a8a52' : '#8a9a62', 'leaves'); } else if (v < 0.5) rockAt(px, pz, 0.3, '#a89070'); break;
-          case 'canyon': if (v < 0.3) B.geo(GFX.peak(Math.floor(r() * 4)), px, 0.75, pz, [0.35, 0.8 + r() * 1.6, 0.35], 0, v < 0.12 ? '#a85a30' : '#c07040', 'rock'); break;
+          case 'woods': if (v < 0.5) conifer(px, pz, 0.85 + r() * 0.5, 0, py); else if (v < 0.62) tree(px, pz, 1.1, 0, py); if (v > 0.3) bushy(x + r(), y + r(), 0.7 + r() * 0.5, 0, py); break;
+          case 'cave': if (v < 0.3) B.geo(GFX.peak(Math.floor(r() * 4)), px, py - 0.1, pz, [0.24, 0.5 + r() * 0.8, 0.24], 0, '#56626e', 'rock'); break;
+          case 'ice': if (v < 0.35) B.geo(GFX.peak(1), px, py - 0.1, pz, [0.15, 0.6 + r(), 0.15], 0, v < 0.15 ? '#c8f0ff' : '#80b8e8'); break;
+          case 'scrub': if (v < 0.22) olive(px, pz, 1.1, 0, py); else if (v < 0.5) bushy(px, pz, 0.7, 0, py); else if (v < 0.62) B.geo(GFX.blob(Math.floor(r() * 4) + 10, 0.35, 1), px, py, pz, [0.3, 0.24, 0.3], r() * 6, '#a89070', 'rock'); break;
+          case 'canyon': if (v < 0.3) B.geo(GFX.blob(Math.floor(r() * 4) + 10, 0.35), px, py + 0.2, pz, [0.42, 0.5 + r() * 0.9, 0.42], 0, v < 0.12 ? '#a85a30' : '#c07040', 'rock'); break;
           case 'theater': B.use('stone'); if (v < 0.5) { B.box(x, 0.75, y, x + 1, 1.05, y + 0.5, '#d0bc92', '#c0aa80'); B.box(x, 1.05, y, x + 1, 1.35, y + 0.25, '#dcc8a0', '#ccb890'); }
             if (v > 0.9) { B.geo(new THREE.CylinderGeometry(0.13, 0.15, 1.5, 14), px, 1.5, pz, 1, 0, '#ece0c4', 'stone'); B.box(px - 0.22, 2.25, pz - 0.22, px + 0.22, 2.4, pz + 0.22, '#e0d4b8', '#d0c4a8'); } B.use('plain'); break;
           case 'ruins': if (v < 0.15) { const hh = 0.5 + r() * 1.2; B.use('stone').box(px - 0.15, 0.75, pz - 0.15, px + 0.15, 0.75 + hh, pz + 0.15, '#c09060', '#9a6a40'); B.use('plain'); } break;
-          case 'rift': if (v < 0.3) B.geo(new THREE.OctahedronGeometry(0.2, 0), px, 1.1, pz, [0.6, 1.5 + r() * 2, 0.6], r() * 3, v < 0.12 ? '#e060ff' : '#7020a0'); break;
+          case 'rift': if (v < 0.3) B.geo(new THREE.OctahedronGeometry(0.2, 0), px, py + 0.35, pz, [0.6, 1.5 + r() * 2, 0.6], r() * 3, v < 0.12 ? '#e060ff' : '#7020a0'); break;
           case 'shrine': if (v < 0.12) B.geo(new THREE.CylinderGeometry(0.13, 0.15, 1.3, 14), px, 1.4, pz, 1, 0, '#b0b0bc', 'stone'); break;
         }
         continue;
       }
-      B.use(ft).floor(x, y, 0, jitter(th.floor, 0.08)); B.use('plain');
+      if (!carved) { B.use(ft).floor(x, y, 0, jitter(th.floor, 0.08)); B.use('plain'); }
       if (th.id === 'woods' || th.id === 'scrub') tufts.push([cx, cz, th.id === 'woods' ? '#3a5a2a' : '#b8a060']);
       if (t === 'stairsdown') for (let i = 0; i < 4; i++) B.box(x + 0.1, -0.05 - i * 0.12, y + 0.1 + i * 0.2, x + 0.9, 0.0 - i * 0.12, y + 0.3 + i * 0.2, shade(th.floor, -0.2 - i * 0.15), '#000');
       if (t === 'stairsup') for (let i = 0; i < 4; i++) B.box(x + 0.1, 0, y + 0.1 + i * 0.2, x + 0.9, 0.5 - i * 0.12, y + 0.3 + i * 0.2, shade(th.floor, 0.15), shade(th.floor, -0.1));
@@ -471,8 +479,8 @@ function buildMap3D(map) {
     // world map
     const base = FLOOR_COL[t] || '#5a9a3a', ft = FLOOR_TEX[t] || 'grass';
     if (ft === 'grass' && !MOUNTAIN[t]) tufts.push([cx, cz, shade(base, 0.12)]);
-    if (MOUNTAIN[t]) { const [mc, cap] = MOUNTAIN[t], hgt = 1.1 + r() * 0.9; B.geo(GFX.peak(Math.floor(r() * 4)), cx + (r() - 0.5) * 0.2, 0, cz + (r() - 0.5) * 0.2, [0.75, hgt, 0.75], r() * 6, mc, 'rock'); B.geo(GFX.peak(Math.floor(r() * 4) + 4), cx + (r() - 0.5) * 0.3, 0, cz + (r() - 0.5) * 0.3, [0.45, hgt * 0.65, 0.45], r() * 6, cap, 'rock'); }
-    else if (t === 'forest') { umbrella(x + 0.3, y + 0.35, 1); tree(x + 0.72, y + 0.7, 0.9, '#2a5e26'); }
+    if (MOUNTAIN[t]) { if (LOWFX()) { const [mc] = MOUNTAIN[t]; B.geo(GFX.peak(Math.floor(r() * 4)), cx, 0, cz, [0.75, 1.1 + r() * 0.9, 0.75], r() * 6, mc, 'rock'); } } // sculpted into the terrain by worldScenery
+    else if (t === 'forest') { umbrella(x + 0.3, y + 0.35, 1); tree(x + 0.72, y + 0.7, 0.9); if (r() < 0.6) bushy(x + r(), y + r(), 0.5); }
     else if (t === 'tree') tree(cx, cz, 1, '#3a6e2a');
     else if (t === 'snowtree') olive(cx, cz, 1);
     else if (t === 'waste' && r() < 0.08) palm(cx, cz, 1);
@@ -561,11 +569,12 @@ function buildMap3D(map) {
     else if (l.id === 'secret') { for (const dx of [-0.3, 0.3]) B.geo(new THREE.CylinderGeometry(0.06, 0.07, 0.8, 10), cx + dx, 0.4, cz, 1, 0, '#a0a0b0', 'stone'); B.use('stone').prism(cx - 0.45, cz - 0.25, cx + 0.45, cz + 0.25, 0.8, 0.3, '#808090'); B.use('plain'); }
     else if (l.id === 'dungeon3') { for (const [dx, h] of [[-0.25, 1.2], [0.25, 1.4], [0, 1.8]]) B.geo(GFX.peak(dx > 0 ? 1 : 2), cx + dx, 0, cz - 0.1, [0.22, h, 0.22], 0, '#b0643a', 'rock'); }
     else if (l.id === 'dungeon4') { B.geo(GFX.blob(11, 0.3, 1), cx, 0.1, cz, [0.5, 0.45, 0.4], 0, '#9a8a70', 'rock'); B.box(cx - 0.12, 0, cz + 0.33, cx + 0.12, 0.3, cz + 0.36, '#100804', '#100804'); }
-    else if (l.id === 'dungeon1') { for (let i = 0; i < 5; i++) tree(cx + (r() - 0.5) * 0.7, cz + (r() - 0.5) * 0.5, 1.3, '#1e4a22'); B.box(cx - 0.12, 0, cz + 0.32, cx + 0.12, 0.3, cz + 0.36, '#050505', '#050505'); }
+    else if (l.id === 'dungeon1') { for (let i = 0; i < 5; i++) conifer(cx + (r() - 0.5) * 0.7, cz + (r() - 0.5) * 0.5, 1.1); B.box(cx - 0.12, 0, cz + 0.32, cx + 0.12, 0.3, cz + 0.36, '#050505', '#050505'); }
     else { B.geo(GFX.peak(3), cx, 0, cz - 0.1, [0.6, 0.9, 0.6], 0, '#8a8478', 'rock'); B.box(cx - 0.15, 0, cz + 0.32, cx + 0.15, 0.35, cz + 0.36, '#050505', '#050505'); }
   }
   if (map.type === 'world') worldScenery(map, scene, B, r, dyn);
-  if (map.type === 'town') townScenery(map, scene, B, r, dyn);
+  if (map.type === 'town') townScenery(map, scene, B, r, dyn, forest);
+  forest.build(scene);
   B.meshes(scene);
   // grass tufts on grassy tiles
   if (tufts.length) {
@@ -633,15 +642,16 @@ function worldScenery(map, scene, B, r, dyn) {
   const sand = vec.sand, col = new THREE.Color();
   const sample = (x, z) => {
     field(x, z, tmp); const L = tmp[6] + (nz2(x, z, 0.7, 3) - 0.5) * 0.45 * (1 - Math.abs(tmp[6] - 0.5) * 2), rock = tmp[7];
-    let h = L > 0.55 ? (nz2(x, z, 0.9, 5) - 0.5) * 0.06 + rock * 0.25 : -0.7 + 0.7 * smooth(0.2, 0.55, L);
+    let h = L > 0.55 ? (nz2(x, z, 0.9, 5) - 0.5) * 0.06 + rock * 0.25 : -0.7 + 0.7 * smooth(0.2, 0.55, L), mt = LOWFX() ? 0 : smooth(0.42, 1.0, rock + (nz2(x, z, 1.1, 21) - 0.5) * 0.25);
+    if (mt > 0) { const rg = 1 - Math.abs(fbm(x * 0.55 + 70, z * 0.55 + 70, 4096, 4, 23) - 0.5) * 2, pk = nz2(x, z, 0.33, 27); h += mt * (0.35 + Math.pow(rg, 4) * 1.25 + pk * 0.9 + (nz2(x, z, 3.1, 29) - 0.5) * 0.3); }
     const beach = smooth(0.85, 0.55, L) * (1 - rock); // sandy band along the coast
     const s = [tmp[0], tmp[1], tmp[2]].map((v, k) => v + (sand[k] - v) * beach);
-    col.setRGB(tmp[3], tmp[4], tmp[5]).lerp(new THREE.Color(sand[3], sand[4], sand[5]), beach);
+    col.setRGB(tmp[3], tmp[4], tmp[5]).lerp(new THREE.Color(sand[3], sand[4], sand[5]), beach); if (mt > 0) col.multiplyScalar(0.8 + Math.min(1, h * 0.45) * 0.55);
     const mead = nz2(x, z, 0.09, 9), dryp = nz2(x, z, 0.21, 11); // meadows: darker lush hollows and sun-dried patches
     col.multiplyScalar(0.78 + mead * 0.4).lerp(lin('#b8a85a'), smooth(0.6, 0.85, dryp) * 0.35 * tmp[0]);
     return { h, s, c: col };
   };
-  scene.add(GFX.terrain(-1, -1, W + 1, H + 1, 3, sample, GFX.splatMat(['grass', 'sand', 'rock'], [1, 1.2, 0.8], true)));
+  scene.add(GFX.terrain(-1, -1, W + 1, H + 1, LOWFX() ? 3 : 4, sample, GFX.splatMat(['grass', 'sand', 'rock'], [1, 1.2, 0.8], true)));
   const sea = GFX.sea(-40, -40, W + 40, H + 40, 1.5, (x, z) => (x < -0.5 || z < -0.5 || x > W + 0.5 || z > H + 0.5) ? 0 : landAt(x, z));
   scene.add(sea);
   // landmarks
@@ -671,7 +681,7 @@ function worldScenery(map, scene, B, r, dyn) {
 // The ground is one blended surface (paving, grass, dirt). The village continues beyond the
 // playable square: more houses on the slopes, a church with a bell tower, windmills, and the
 // sea with a lighthouse and boats for the harbour towns. Market stalls get striped awnings.
-function townScenery(map, scene, B, r, dyn) {
+function townScenery(map, scene, B, r, dyn, forest) {
   const W = map.w, H = map.h, th = map.theme, gt = TOWN_TEX[th.id] || 'cobble', seaSide = th.id === 'town_harbor' || th.id === 'town_port';
   const T = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? 'out' : map.tiles[y * W + x];
   const g0 = lin(th.ground), gPath = lin('#dcccb0'), gDirt = lin(mixHex(th.ground, '#8a7a5a', 0.5));
@@ -709,7 +719,7 @@ function townScenery(map, scene, B, r, dyn) {
     if (spots.some(([a, b]) => Math.abs(a - x) < 2.4 && Math.abs(b - z) < 2.2)) continue;
     spots.push([x, z]); house(x, z, 1.4 + r() * 1.6, 1.4 + r(), 1.5 + r() * 1.5);
   }
-  for (let k = 0; k < 40; k++) { const x = -16 + r() * (W + 32), z = -24 + r() * (H + 26); if (outside(x, z) < 1.5 || (seaSide && landAt(x, z) < 1) || spots.some(([a, b]) => Math.hypot(a - x, b - z) < 1.6)) continue; const y = hAt(x, z); if (r() < 0.55) B.geo(GFX.blob(k % 4, 0.12), x, y + 1.2, z, [0.32, 1.25, 0.32], 0, '#24462a', 'leaves'); else { B.geo(GFX.trunk(0.1, 0.07, 0.8, 0.1), x, y, z, 1, 0, '#7a6a50', 'bark'); B.geo(GFX.blob(k % 4 + 2, 0.3), x, y + 1.1, z, [0.6, 0.45, 0.6], r() * 6, '#7a8a56', 'leaves'); } }
+  for (let k = 0; k < 40; k++) { const x = -16 + r() * (W + 32), z = -24 + r() * (H + 26); if (outside(x, z) < 1.5 || (seaSide && landAt(x, z) < 1) || spots.some(([a, b]) => Math.hypot(a - x, b - z) < 1.6)) continue; const y = hAt(x, z); forest.add(r() < 0.55 ? 'cypress' : r() < 0.6 ? 'olive' : 'pine', x, y - 0.05, z, 0.55 + r() * 0.25, r() * 6); }
   put(PROPS.chapel(r, door), W / 2 + 0.5, seaSide ? -4.5 : -5.5, 0.9, 0);
   if (!seaSide) { const mills = [put(PROPS.windmill(r), -6, -9, 0.9, 0.3), put(PROPS.windmill(r), W + 6, -10, 0.9, -0.3)]; ticks.push(t => mills.forEach((m, i) => m.traverse(o => { if (o.userData.spin) o.rotation.z = t * 0.02 + i; }))); }
   else {
@@ -791,6 +801,7 @@ const Field3D = {
     for (const c of d.chests) c.lid.rotation.x = S.flags[c.o.key] ? -1.9 : 0;
     if (d.torch) d.torch.position.set(px, 1.6, pz + 0.3);
     if (d.ticks) for (const f of d.ticks) f(t);
+    cullBlocks(this.scene, px, pz - 4, m.type === 'world' ? 17 : 22);
     if (d.sun) { d.sun.position.set(px + d.sunOff.x, d.sunOff.y, pz + d.sunOff.z); d.sun.target.position.set(px, 0, pz); d.sun.target.updateMatrixWorld(); }
     // camera: FF-style fixed angle that follows the player
     const off = m.type === 'world' ? [0, 9.5, 8.5] : m.type === 'town' ? [0, 8.2, 10.5] : [0, 8.5, 4.2];
