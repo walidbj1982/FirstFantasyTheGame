@@ -349,7 +349,8 @@ function animateMonster(m, t, act) {
   const ud = m.userData, { parts, kind, fam, form } = ud; if (!parts) return; if (act === true) act = { name: 'attack', t: 15 };
   const an = act ? act.name : null, at = act ? act.t : 0;
   if (parts.human) { poseCharacter(parts.human, an === 'attack' ? (act.move || (kind === 'thug' ? 'punch' : 'slash')) : an === 'cast' ? 'cast' : an === 'hurt' ? 'hurt' : an === 'run' ? 'run' : an === 'die' ? 'ko' : 'idle', an ? at : t, { snap: !ud.ready }); ud.ready = true; return; }
-  if (kind === 'jetski') { const b = parts.body; b.position.y = 0.06 + Math.sin(t * 0.09) * 0.05; b.rotation.z = Math.sin(t * 0.06) * 0.06; b.rotation.x = Math.sin(t * 0.075) * 0.05 - (an === 'attack' ? 0.3 * Math.sin(Math.min(1, at / 24) * Math.PI) : 0); poseCharacter(parts.rider, 'ride', t, { snap: !ud.ready }); ud.ready = true; parts.rider.position.y = 0.42 - 0.0; return; }
+  if (kind === 'jetski') { const b = parts.body; b.position.y = (0.06 - 0.45) / m.scale.y + Math.sin(t * 0.09) * 0.05; // afloat beside the boat's deck
+    b.rotation.z = Math.sin(t * 0.06) * 0.06; b.rotation.x = Math.sin(t * 0.075) * 0.05 - (an === 'attack' ? 0.3 * Math.sin(Math.min(1, at / 24) * Math.PI) : 0); poseCharacter(parts.rider, 'ride', t, { snap: !ud.ready }); ud.ready = true; parts.rider.position.y = 0.05; return; }
   t += ud.seed || 0; const B = parts.B, s = Math.sin(t * 0.06), hit = an === 'hurt' ? Math.max(0, 1 - at / 24) : 0, lunge = an === 'attack' ? Math.sin(clamp(at / 26, 0, 1) * Math.PI) : 0, wind = an === 'attack' ? smooth(0, 8, at) * smooth(16, 9, at) : 0, bite = an === 'attack' ? smooth(8, 13, at) * smooth(26, 16, at) : an === 'cast' ? 0.7 * smooth(0, 12, at) : 0, run = an === 'run';
   const rot = (n, x = 0, y = 0, z = 0) => { if (B[n]) B[n].rotation.set(x, y, z); }, mv = (n, y = 0, z = 0, x = 0) => { const p = B[n].userData.p0; B[n].position.set(p.x + x, p.y + y, p.z + z); };
   switch (fam) {

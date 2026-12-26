@@ -204,7 +204,7 @@ function buildStage(key, seed = 1) {
   }
   if (st.sea || st.water) {
     const wm = waterMaterial(st.water ? '#1d5aa0' : '#2468b0', st.water ? 60 : 50, st.water ? 1 : 0.92);
-    const w = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), wm); w.rotation.x = -Math.PI / 2; w.position.y = st.water ? 0 : -0.35; w.receiveShadow = true; scene.add(w);
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), wm); w.rotation.x = -Math.PI / 2; w.position.y = st.water ? -0.5 : -0.35; w.receiveShadow = true; scene.add(w);
     ticks.push(t => { wm.map.offset.set(t * 0.0006, t * 0.0003); });
   }
   const place = (n, dMin, dMax, fn, all) => { // props away from the arena, out of the camera's side of the ring
@@ -262,7 +262,7 @@ function buildStage(key, seed = 1) {
       const bow = mesh(new THREE.CylinderGeometry(0.01, 2.15, 3.2, 4, 1), white, -5.4, -0.8, 3.3, [1, 1, 1], scene); bow.rotation.set(0, Math.PI / 4, Math.PI / 2); bow.scale.set(1, 1, 0.6);
       for (const z of [1.25, 5.35]) { mesh(GFX.rbox(8.6, 0.06, 0.08, 0.02), GFX.mat('#d8dce4', { metal: 0.8, rough: 0.3 }), 0.6, 0.75, z, 1, scene); for (let i = 0; i < 9; i++) mesh(cyl(0.025, 0.025, 0.75, 8), GFX.mat('#d8dce4', { metal: 0.8, rough: 0.3 }), -3.6 + i * 1.05, 0.38, z, 1, scene); }
       mesh(GFX.rbox(1.6, 1.3, 2.4, 0.12), white, -3.2, 0.65, 3.3, 1, scene); mesh(GFX.rbox(1.65, 0.4, 2.0, 0.05), GFX.mat('#1a2030', { rough: 0.1, metal: 0.5 }), -3.2, 0.95, 3.3, 1, scene);
-      const foam = new THREE.Mesh(new THREE.RingGeometry(4.7, 5.4, 48), GFX.mat('#ffffff', { opacity: 0.18 })); foam.rotation.x = -Math.PI / 2; foam.scale.set(1.25, 0.6, 1); foam.position.set(0.6, 0.02, 3.3); scene.add(foam);
+      const foam = new THREE.Mesh(new THREE.RingGeometry(4.7, 5.4, 48), GFX.mat('#ffffff', { opacity: 0.18 })); foam.rotation.x = -Math.PI / 2; foam.scale.set(1.25, 0.6, 1); foam.position.set(0.6, -0.42, 3.3); scene.add(foam);
       const isl = new THREE.Group(); mesh(GFX.blob(24, 0.3, 2), M.rock('#8a8468'), 0, -0.5, 0, [15, 6, 9], isl); mesh(GFX.blob(25, 0.2, 2), M.rock('#d8c8a0'), 0, -1.6, 0, [18, 2.5, 11], isl); for (let i = 0; i < 26; i++) { const a = r() * 6.28, d = r() * 9; const t = PROPS.umbrellaPine(r); t.position.set(Math.cos(a) * d, 4.6 - d * 0.32, Math.sin(a) * d * 0.55); isl.add(t); } isl.position.set(-40, 0, -70); scene.add(isl);
       break;
     }
@@ -316,7 +316,7 @@ function buildStage(key, seed = 1) {
     case 'grass': far(PROPS.chapel(r), -22, -44, 2.2, 0.4); spinners.push(far(PROPS.windmill(r), 26, -40, 2.0, -0.4)); break;
     case 'scrub': spinners.push(far(PROPS.windmill(r), -18, -42, 2.1, 0.3), far(PROPS.windmill(r), -8, -48, 2.1, 0.1), far(PROPS.windmill(r), 20, -44, 2.1, -0.3)); break;
     case 'beach': case 'island': case 'day': far(PROPS.lighthouse(r), 28, -46, 2.4, 0); for (const [x, z] of [[-18, -40], [6, -55]]) { const b = far(PROPS.sailboat(r), x, z, 2.0, r() * 6); ticks.push(t => { b.position.y = -0.3 + Math.sin(t * 0.04 + x) * 0.08; b.rotation.z = Math.sin(t * 0.03 + x) * 0.05; }); } break;
-    case 'sea': far(PROPS.lighthouse(r), -34, -66, 3, 0); for (const [x, z] of [[24, -38], [40, -60]]) far(PROPS.sailboat(r), x, z, 2.2, r() * 6).position.y = 0; break;
+    case 'sea': far(PROPS.lighthouse(r), -34, -66, 3, 0); for (const [x, z] of [[24, -38], [40, -60]]) far(PROPS.sailboat(r), x, z, 2.2, r() * 6).position.y = -0.5; break;
     case 'canyon': far(PROPS.arch(r), -26, -48, 2.0, 0.3); break;
     case 'graveyard': far(PROPS.chapel(r, '#3a4a6a'), 20, -32, 1.8, -0.5); break;
   }

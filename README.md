@@ -42,22 +42,22 @@ The game saves to the browser (3 slots). Save on the world map, at blue crystals
 
 ## What's in the game
 
-- **HD 3D graphics in the spirit of FF7 and modern fighting games:** muscular, detailed character
-  models with layered costumes (Terry's quilted vest, popped collar and fingerless gloves, Ryu's
-  crossover gi, black belt and torn hems, Barret's tank top, shoulder pad and Gatling arm, Sephiroth's
-  leather coat and katana), painted faces and hair, real-time battles with soft shadows,
-  painted sky panoramas (Mediterranean villages, sea horizons, canyon mesas, the starry night forest),
-  sky-lit materials and generated textures (grass, sand, cobblestones, whitewash, ancient stone,
-  wood, water, leather). The scenery is filled with umbrella pines, cypresses, olive trees, palms,
-  bougainvillea, grass, dry-stone walls, agaves, driftwood, lanterns, braziers, statues, loungers and
-  barrels, with fireflies, dust and embers in the air.
-- **World map and villages:** a sculpted landscape blending meadows, dry grass, beaches and rock, with
-  organic coastlines, turquoise shallows, animated surf and drifting cloud shadows. Lighthouses, windmills,
-  chapels, sailing boats and gulls dot the coast. Villages have market stalls with striped awnings and
-  fruit, strings of lights, a church with a bell tower, and houses climbing the hills or a harbour beyond
-  the square. Grass, leaves and palm fronds sway in the wind. All of it is generated in code, so the game stays a single small file.
-  Set `graphics: 'low'` in `js/data/config.js` for older phones.
-- **Faces:** the 3D models get painted faces in each actor's colours, and the actors' real photos
+- **Modern 3D look:** anatomically built characters with skinned skeletons, real cloth folds, leather, denim
+  and strand hair, blinking eyes and hanging coats, capes and headbands that move. Monsters are sculpted
+  the same way, with fur, scales, stone and plate armour.
+- **Cinematic picture:** filmic exposure that adapts to dark caves and bright beaches, bloom, soft contact
+  shadows, sun shafts, depth of field, motion streaks on heavy hits and colour grading per place. The game
+  fills a widescreen window (4:3 up to 2:1), and menus are dark glass over the blurred scene.
+- **World map, villages and dungeons:** sculpted mountains, layered rock, blade grass that sways in the wind,
+  leafy forests, reflective sea with surf, drifting clouds, and caves and canyons carved out of the ground.
+  Lighthouses, windmills, chapels, market stalls and strings of lights give each place its character.
+- **Staged battles:** fighters run in, strike and leap back, and the camera follows with chase, close-up and
+  impact shots. Each skill has its own magic circle, projectile or explosion, with sparks, smoke, light and
+  hit-stop. Beaten monsters dissolve, and the party celebrates.
+- **Graphics settings:** `graphics` in `js/data/config.js` is `'high'`, `'low'` (older phones) or `'off'` (2D).
+  You can also try one by adding `?gfx=low` to the address. In `'high'`, the picture resolution drops by itself
+  when a device can't keep up.
+- **Faces:** the 3D models have generic sculpted faces in each actor's colours, and the actors' real photos
   appear in dialogue, menus, the battle bar and the cast screen. With sharp, front-facing photos,
   `photoFaces: true` in `config.js` puts the photos on the 3D heads too.
 - **Length:** five chapters, four towns, six dungeons (25 floors). A first run should take roughly
@@ -147,20 +147,27 @@ stats are in `js/data/enemies.js` (`boss_*`), and monsters per area are in `ZONE
 ```
 index.html            page + touch controls
 js/engine.js          canvas, input, sound effects, the synthesised orchestra, scene stack
-js/gfx.js             procedural textures, painted sky panoramas, smooth geometry, trees and props
+js/gfx.js             procedural textures, smooth geometry and props
+js/human.js           characters: body, faces, hair, tailored clothes, poses and fighting moves
+js/creatures.js       monsters and their animation
+js/world.js           rock, water, grass, forests, skies and carved dungeon ground
+js/post.js            film look: exposure, bloom, contact shadows, sun shafts, depth of field, grading
+js/vfx.js             battle effects: particles, magic circles, projectiles, slashes, explosions
 js/terrain.js         blended terrain, sea and surf, wind, landmarks (lighthouse, windmill, chapel, boats, gulls)
-js/render3d.js        3D layer: HD renderer, characters/monsters, battle & cutscene stages, 3D maps
+js/render3d.js        3D layer: renderer, battle & cutscene stages, 3D maps and their cameras
 js/sprites.js         map tile definitions and 2D fallback art (used if WebGL is unavailable)
 js/vendor/three.min.js  three.js r128 (MIT, see three.LICENSE)
 js/field.js           map exploration, NPCs, chests, encounters, event-script API (Ev)
-js/battle.js          active-time battle system
+js/battle.js          active-time battle system, battle camera and staging
 js/menu.js            field menu, equipment, status, save/load, title, cast screen
 js/ui.js              dialogue boxes, choices, shops, cutscene backdrops
 js/state.js           party, stats, inventory, saves
+js/data/human.js      the base human body (generated by tools/build_human.py)
 js/data/*.js          cast, config, story, rules (jobs/skills/items/gear), enemies, world, music (the score)
 tools/*.sh            ffmpeg helpers to pull portraits, voices, stills and music from the movie
 tools/bundle.js       packs the game and its assets into a single shareable HTML file
 tools/render_music.js renders the soundtrack to WAV/MP3 files
+tools/build_human.py  rebuilds js/data/human.js from the MakeHuman base mesh
 tests/                balance simulator, world/dungeon connectivity checks, browser flow tests
 ```
 
@@ -174,3 +181,9 @@ node tests/audio_check.js        # every track is audible in a real browser (nee
 python3 -m http.server 8765 &    # then, with Playwright installed:
 node tests/flows.js "http://localhost:8765/index.html?gfx=off" /tmp   # story, bosses, shop, menus, save/load, game over (2D mode runs fast headless)
 ```
+
+## Credits
+
+- 3D engine: [three.js](https://threejs.org/) r128 (MIT).
+- Base human body, morph targets and skeleton: [MakeHuman](http://www.makehumancommunity.org/) / MPFB2 core assets,
+  released under CC0. Hair, clothes, faces and animation are made in code on top of it.

@@ -251,7 +251,7 @@ class FieldScene {
       ctx.fillStyle = 'rgba(20,16,40,0.85)'; ctx.fillRect(lx - lw / 2, ly - 2, lw, 12);
       txt(label, lx, ly, '#ffe080', 'center');
     }
-    if (m.type === 'world' && !bare) this.drawMiniHud();
+    if (m.type === 'world') this.drawMiniHud();
     if (this.banner && this.banner.t > 0 && this.banner.text) {
       ctx.globalAlpha = Math.min(1, this.banner.t / 20);
       const w = textW(this.banner.text) + 24; win(SW / 2 - w / 2, 10, w, 22); txt(this.banner.text, SW / 2, 17, '#fff', 'center');
@@ -267,7 +267,7 @@ class FieldScene {
       const [lx, ly, z] = Field3D.screenOf(n.x, n.y, 1.25); if (z > 1) continue;
       const lw = textW(label, 9) + 8; win(lx - lw / 2, ly - 7, lw, 14); txt(label, lx, ly - 4, '#ffe080', 'center', 9);
     }
-    if (m.type === 'world') this.drawMiniHud();
+    if (m.type === 'world' && !bare) this.drawMiniHud();
     if (this.banner && this.banner.t > 0 && this.banner.text) {
       ctx.globalAlpha = Math.min(1, this.banner.t / 20);
       const w = textW(this.banner.text, 12) + 28; win(SW / 2 - w / 2, 10, w, 24); txt(this.banner.text, SW / 2, 16, '#fff', 'center', 12);

@@ -666,7 +666,7 @@ class BattleView {
   async approach(a, targets, id, s, el) {
     const mv = a.mv = this.moveOf(a, id, s); a.k = 0; this.target = targets;
     if (mv.melee && targets.length) {
-      const c = this.centre(targets), d = a.p3.clone().sub(c).setY(0).normalize(), one = targets.length === 1, beast = one && (targets[0].isEnemy ? !/human|thug|knight/.test(targets[0].kind) : 0), reach = one ? Math.max(0.75, targets[0].h * 0.3) + (beast ? 0.4 : 0) + (a.isEnemy ? Math.max(0.35, a.h * 0.28) : 0.3) : 1.5, to = c.addScaledVector(d, reach), dist = to.distanceTo(a.p3);
+      const c = this.centre(targets), d = a.p3.clone().sub(c).setY(0).normalize(), one = targets.length === 1, beast = one && (targets[0].isEnemy ? !/human|thug|knight/.test(targets[0].kind) : 0), reach = (one ? Math.max(0.75, targets[0].h * 0.3) + (beast ? 0.4 : 0) + (a.isEnemy ? Math.max(0.35, a.h * 0.28) : 0.3) : 1.5) + (a.kind === 'jetski' ? a.h * 0.8 : 0), to = c.addScaledVector(d, reach), dist = to.distanceTo(a.p3);
       this.cut('chase', a); this.fx.dust(a.p3, 8, 0.3); await this.go(a, to, Math.round(clamp(dist * 3.4, 12, 22)));
     } else if (mv.acts) { this.cut('side', a); if (mv.shot || mv.wave) this.fx.gather(a.p3.clone().add(V3(0, a.h * 0.5, 0)), mv.shot || mv.wave, 30, 0.9); await sleep(10); }
     else { this.cut('caster', a); a.act = { name: 'cast', t: 0, rate: 1 }; this.fx.circle(a.p3, el, 1.15, 62, 0.9); this.fx.gather(a.p3.clone().add(V3(0, a.h * 0.8, 0)), el, 34, 1.3); this.fx.light(a.p3.clone().setY(a.h * 0.6), el, 5, 0.97); await sleep(26); }
